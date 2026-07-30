@@ -9,3 +9,5 @@ tigervncserver -kill :2 2>/dev/null || true
 # Start VNC server on display :1 (port 590)
 tigervncserver :2 -localhost no -geometry 887x637 -depth 16 -xstartup /home/jwd/music_server/start_vnc_session
 
+# Start large-screen vnc server
+tigervncserver :3 -rfbauth ~/.vnc/passwd -geometry 1780x1110 -localhost no -xstartup ~/.vnc/desktop-xstartup

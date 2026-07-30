@@ -1,0 +1,36 @@
+!/bin/bash
+set -x
+
+#  This script is used by start_vnc_server_large_screen.
+# This script is executed by the VNC server when it creates a new session.
+# The script starts the processes that constitute the music server.
+# First set up the display environment, as usually done by an xstartup script.
+[ -r $HOME/.Xresources ] && xrdb $HOME/.Xresources
+xsetroot -solid grey
+vncconfig -iconic &
+
+# Additional environment variables for GTK applications in VNC
+export GDK_BACKEND=x11
+export GTK_THEME=Adwaita:dark
+
+# Start DBUS for applications that need it
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+    eval $(dbus-launch --sh-syntax)
+    export DBUS_SESSION_BUS_ADDRESS
+fi
+
+# Use a lightweight window manager instead of GNOME components
+# Try metacity first, fall back to alternatives
+if command -v metacity >/dev/null 2>&1; then
+    metacity &
+elif command -v openbox >/dev/null 2>&1; then
+    openbox &
+elif command -v xfwm4 >/dev/null 2>&1; then
+    xfwm4 &
+else
+    # Fallback to basic window manager
+    x-window-manager &
+fi
+
+xterm
+

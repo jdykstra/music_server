@@ -1,1 +1,4 @@
+#! /bin/bash
+
+#  Start a VNC server at :3 with a large screen.
 tigervncserver :3 -rfbauth ~/.vnc/passwd -geometry 1780x1110 -localhost no -xstartup ~/.vnc/desktop-xstartup
