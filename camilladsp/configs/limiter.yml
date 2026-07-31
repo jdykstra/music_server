@@ -6,7 +6,10 @@ description: >
 
 devices:
   capture_samplerate: 44100
-  # High sample rate to allow for high quality filtering.
+  # High sample rate so the ESS chips in the DACs can bypass
+  # their first stage of sample rate conversion.  The
+  # preringing elimated by this is visible on REW impulse
+  # plots and is audible.
   # Current value is 4*capture_samplerate.
   samplerate: 176400
   enable_rate_adjust: true
