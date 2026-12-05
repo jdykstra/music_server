@@ -13,6 +13,16 @@ CAMILLADSP_REPO=jdykstra
 CAMILLADSP_RELEASE=v2.0.3_bluealsa
 CAMILLAGUI_BACKEND_RELEASE=v2.1.1
 
+# Select the guest's userspace architecture, not the VirtualBox host's CPU.
+ARCHITECTURE=$(dpkg --print-architecture)
+case "$ARCHITECTURE" in
+    amd64|arm64) ;;
+    *)
+        echo "Unsupported architecture: $ARCHITECTURE (expected amd64 or arm64)" >&2
+        exit 1
+        ;;
+esac
+
 # Some Ubuntu packages needed.
 sudo apt install -y tigervnc-standalone-server openssh-server dbus-x11
 sudo apt install -y git git-lfs gcc pkg-config python3-dev python3-pkgconfig python3-venv libcairo2-dev 
@@ -56,10 +66,26 @@ poetry export --without-hashes > /tmp/requirements.txt
 python3 -m pip install -r /tmp/requirements.txt
 popd 
 
-# Install the Camilladsp app from the official release.
+# Install CamillaDSP. The custom release has no ARM binary, so build it with
+# Bluetooth and PulseAudio support on ARM.
 mkdir -p "$CAMILLADSP_DIR"/bin 
-wget -O /tmp/tarball.tgz https://github.com/"$CAMILLADSP_REPO"/camilladsp/releases/download/"$CAMILLADSP_RELEASE"/camilladsp-linux-amd64.tar.gz
-tar -xzf /tmp/tarball.tgz -C "$CAMILLADSP_DIR/bin/"
+if [ "$ARCHITECTURE" = arm64 ]; then
+    sudo apt install -y libasound2-dev libpulse-dev
+    (
+        build_dir=$(mktemp -d)
+        trap 'rm -rf "$build_dir"' EXIT
+        export RUSTUP_HOME="$build_dir/rustup" CARGO_HOME="$build_dir/cargo"
+        wget -O "$build_dir/rustup-init" https://static.rust-lang.org/rustup/dist/aarch64-unknown-linux-gnu/rustup-init
+        chmod +x "$build_dir/rustup-init"
+        "$build_dir/rustup-init" -y --profile minimal --no-modify-path
+        git clone --depth 1 --branch "$CAMILLADSP_RELEASE" "https://github.com/$CAMILLADSP_REPO/camilladsp.git" "$build_dir/source"
+        "$CARGO_HOME/bin/cargo" build --manifest-path "$build_dir/source/Cargo.toml" --release --features bluez-backend,pulse-backend
+        install -m 755 "$build_dir/source/target/release/camilladsp" "$CAMILLADSP_DIR/bin/camilladsp"
+    )
+else
+    wget -O /tmp/tarball.tgz https://github.com/"$CAMILLADSP_REPO"/camilladsp/releases/download/"$CAMILLADSP_RELEASE"/camilladsp-linux-amd64.tar.gz
+    tar -xzf /tmp/tarball.tgz -C "$CAMILLADSP_DIR/bin/"
+fi
 
 # Install Camilladsp's GUI backend from the official release.
 mkdir -p "$CAMILLADSP_DIR"/camillagui-backend 
@@ -93,12 +119,15 @@ mkdir -p $HOME/.config/wireplumber/wireplumber.conf.d/
 cp files_to_be_copied/10-disable-bluetooth.conf $HOME/.config/wireplumber/wireplumber.conf.d/
 
 # Quod Libet uses the integrated sound device to play sound effects.
-# Make sure its volume is set to max.
-# Set Master and PCM to 100% (unmuted)
-amixer -c PCH sset 'Master' 100% unmute
-amixer -c PCH sset 'Speaker' 100% unmute
-amixer -c PCH sset 'PCM' 100% unmute
-sudo alsactl store PCH
+# Set its volume to max on amd64; ARM systems may not have a PCH device.
+if [ "$ARCHITECTURE" = arm64 ]; then
+    echo "Skipping PCH mixer setup on ARM."
+else
+    amixer -c PCH sset 'Master' 100% unmute
+    amixer -c PCH sset 'Speaker' 100% unmute
+    amixer -c PCH sset 'PCM' 100% unmute
+    sudo alsactl store PCH
+fi
 
 # The snap version of Firefox does not work well without a real session,
 # so use the conventional install directly from Mozilla.
