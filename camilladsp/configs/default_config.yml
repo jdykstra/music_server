@@ -26,7 +26,9 @@ devices:
     device: "hw:qlloop,1,0"
     format: S16LE
   playback:
-    # RME Digiface USB.  Channels 0 and 1 are mains, 2 is sub.  
+    # RME Digiface USB.  Channels 0 and 1 feed the DAC 3 and ultimately the mains.
+    # Channels 2 and 3 feed the DAC 2 and ultimately the subwoofer, 
+    # although channel 3 is muted.
     # The Digiface USB supports different sample rates depending on how many inputs
     # and outputs are in use.  The current (2024) Linux sound drivers only allow
     # 44.1 KHz to be selected if all 34 channels are in use, and 176.4KHz requires
@@ -38,8 +40,7 @@ devices:
     
 mixers:
 
-  # Generate a new mono channel for the sub from the left and right channels.
-  # Also tweak the L/R balance to compensate for room effects.
+  # Generate a new mono channel 3 for the sub from the left and right channels.
   mono:
     channels:
       in: 2
@@ -60,7 +61,9 @@ mixers:
           - channel: 1       
             gain: -6           
   
-  #  Output silence to all unused output channels.  See comment in devices specification.
+  #  Output silence to all unused output channels.  
+  #  See comment in devices specification.
+  #  Channel 3, one of two sub channels, is muted.
   fanout:
     channels:
       in: 3
@@ -122,14 +125,6 @@ filters:
       delay: 14.2
       unit: ms      
 
-  # Subsonic Protection: 20Hz Butterworth 2nd Order
-  subsonic_hp:
-    type: Biquad
-    parameters:
-      type: Highpass
-      freq: 20
-      q: 0.7071  # Standard Butterworth Q
-
   # 50Hz Linkwitz-Riley 4th Order Crossover (Part 1)
   sub_lp_1:
     type: Biquad
@@ -171,6 +166,15 @@ filters:
       delay: 2.35
       unit: ms
       subsample: false
+
+  # Subsonic Protection: 20Hz Butterworth 2nd Order
+  subsonic_hp:
+    type: Biquad
+    parameters:
+      type: Highpass
+      freq: 20
+      q: 0.7071  # Standard Butterworth Q
+
 
 
 pipeline:
