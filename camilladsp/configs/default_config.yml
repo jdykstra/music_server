@@ -1,7 +1,7 @@
 title: "Default"
 description: >
-  Sub:  Filter parameters from Google Gemini to match SCMs. 
   Mains:  No processing, but add delay to align with sub.
+  Sub:  Filter parameters from Google Gemini to match SCMs. 
 
 devices:
   capture_samplerate: 44100

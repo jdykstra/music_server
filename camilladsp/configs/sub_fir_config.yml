@@ -1,8 +1,8 @@
 title: "Sub FIR"
 description: >
-  Mains:  Delay only.
+  Mains:  No processing, but add delay to align with sub.
   Sub:  Impulse response from 10/8 speaker measurements and 10/22 filter creation.
-  
+
 devices:
   capture_samplerate: 44100
   # High sample rate so the ESS chips in the DACs can bypass
