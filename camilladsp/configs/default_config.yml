@@ -1,7 +1,7 @@
 title: "Default"
 description: >
   Mains:  No processing, but add delay to align with sub.
-  Sub:  Filter parameters from Google Gemini to match SCMs. 
+  Sub:  Impulse response from 10/8/2025 speaker measurements and 10/22 filter creation.
 
 devices:
   capture_samplerate: 44100
@@ -39,7 +39,6 @@ devices:
     format: S32LE
     
 mixers:
-
   # Generate a new mono channel 3 for the sub from the left and right channels.
   mono:
     channels:
@@ -118,38 +117,13 @@ mixers:
             gain: 0
 
 filters:
-  # Delay mains to compensate for the CamillaDSP filters on the sub.
-  sub_biquad_compensation:
+  sub_fir_compensation:
     type: Delay
     parameters:
-      delay: 14.2
-      unit: ms      
+      delay: 92.925
+      unit: ms
+      subsample: false
 
-  # 50Hz Linkwitz-Riley 4th Order Crossover (Part 1)
-  sub_lp_1:
-    type: Biquad
-    parameters:
-      type: Lowpass
-      freq: 50
-      q: 0.7071
-
-  # 50Hz Linkwitz-Riley 4th Order Crossover (Part 2)
-  sub_lp_2:
-    type: Biquad
-    parameters:
-      type: Lowpass
-      freq: 50
-      q: 0.7071
-
-  # Low-end Fill
-  sub_shelf:
-    type: Biquad
-    parameters:
-      type: Lowshelf
-      freq: 35
-      gain: 2.0
-      q: 0.7  
-  
   # Delay mains to compensate for DSP delay within the sub.
   sub_dsp_compensation:
     type: Delay
@@ -175,34 +149,29 @@ filters:
       freq: 20
       q: 0.7071  # Standard Butterworth Q
 
+  sub_fir:
+    type: Conv
+    parameters:
+      type: Wav
+      filename: /home/jwd/music_server/camilladsp/coeffs/12-19-sub_amplitude_impulse.wav
 
-
+  FS_limiter:
+    type: Limiter
+    parameters:
+      soft_clip: false
+      clip_limit: -1.0
+ 
 pipeline:
+# ??  Currently not using sub_distance_compensation, sub_dsp_compensation, and subsonic_hp.
   - type: Mixer
     description: "Mix input channels 0 and 1 to new mono channel 2"
     name: mono
 
   - type: Filter
-    channel: 0
-    names:
-    - sub_biquad_compensation
-    - sub_dsp_compensation 
-    - sub_distance_compensation
-
-  - type: Filter
-    channel: 1
-    names:
-    - sub_biquad_compensation
-    - sub_dsp_compensation
-    - sub_distance_compensation
-
-  - type: Filter
     channel: 2
     names:
-      - subsonic_hp
-      - sub_lp_1
-      - sub_lp_2
-      - sub_shelf
+    - sub_fir
+    - FS_limiter
 
   - type: Mixer
     description: "Fan out to all channels"
