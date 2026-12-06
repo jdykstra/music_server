@@ -2,6 +2,8 @@ title: "Default"
 description: >
   Mains:  No processing, but add delay to align with sub.
   Sub:  Impulse response from 10/8/2025 speaker measurements and 10/22 filter creation.
+        Recomputed 12/19/2024 for 176.4 KHz sample rate.
+
 
 devices:
   capture_samplerate: 44100
