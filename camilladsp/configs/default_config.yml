@@ -1,7 +1,9 @@
 title: "Default"
 description: >
-  Sub:  Filter parameters from Google Gemini to match SCMs. 
   Mains:  No processing, but add delay to align with sub.
+  Sub:  Impulse response from 10/8/2025 speaker measurements and 10/22 filter creation.
+        Recomputed 12/19/2024 for 176.4 KHz sample rate.
+
 
 devices:
   capture_samplerate: 44100
@@ -26,7 +28,9 @@ devices:
     device: "hw:qlloop,1,0"
     format: S16LE
   playback:
-    # RME Digiface USB.  Channels 0 and 1 are mains, 2 is sub.  
+    # RME Digiface USB.  Channels 0 and 1 feed the DAC 3 and ultimately the mains.
+    # Channels 2 and 3 feed the DAC 2 and ultimately the subwoofer, 
+    # although channel 3 is muted.
     # The Digiface USB supports different sample rates depending on how many inputs
     # and outputs are in use.  The current (2024) Linux sound drivers only allow
     # 44.1 KHz to be selected if all 34 channels are in use, and 176.4KHz requires
@@ -37,9 +41,7 @@ devices:
     format: S32LE
     
 mixers:
-
-  # Generate a new mono channel for the sub from the left and right channels.
-  # Also tweak the L/R balance to compensate for room effects.
+  # Generate a new mono channel 3 for the sub from the left and right channels.
   mono:
     channels:
       in: 2
@@ -60,7 +62,9 @@ mixers:
           - channel: 1       
             gain: -6           
   
-  #  Output silence to all unused output channels.  See comment in devices specification.
+  #  Output silence to all unused output channels.  
+  #  See comment in devices specification.
+  #  Channel 3, one of two sub channels, is muted.
   fanout:
     channels:
       in: 3
@@ -115,46 +119,13 @@ mixers:
             gain: 0
 
 filters:
-  # Delay mains to compensate for the CamillaDSP filters on the sub.
-  sub_biquad_compensation:
+  sub_fir_compensation:
     type: Delay
     parameters:
-      delay: 14.2
-      unit: ms      
+      delay: 92.925
+      unit: ms
+      subsample: false
 
-  # Subsonic Protection: 20Hz Butterworth 2nd Order
-  subsonic_hp:
-    type: Biquad
-    parameters:
-      type: Highpass
-      freq: 20
-      q: 0.7071  # Standard Butterworth Q
-
-  # 50Hz Linkwitz-Riley 4th Order Crossover (Part 1)
-  sub_lp_1:
-    type: Biquad
-    parameters:
-      type: Lowpass
-      freq: 50
-      q: 0.7071
-
-  # 50Hz Linkwitz-Riley 4th Order Crossover (Part 2)
-  sub_lp_2:
-    type: Biquad
-    parameters:
-      type: Lowpass
-      freq: 50
-      q: 0.7071
-
-  # Low-end Fill
-  sub_shelf:
-    type: Biquad
-    parameters:
-      type: Lowshelf
-      freq: 35
-      gain: 2.0
-      q: 0.7  
-  
   # Delay mains to compensate for DSP delay within the sub.
   sub_dsp_compensation:
     type: Delay
@@ -172,8 +143,28 @@ filters:
       unit: ms
       subsample: false
 
+  # Subsonic Protection: 20Hz Butterworth 2nd Order
+  subsonic_hp:
+    type: Biquad
+    parameters:
+      type: Highpass
+      freq: 20
+      q: 0.7071  # Standard Butterworth Q
 
+  sub_fir:
+    type: Conv
+    parameters:
+      type: Wav
+      filename: /home/jwd/music_server/camilladsp/coeffs/12-19-sub_amplitude_impulse.wav
+
+  FS_limiter:
+    type: Limiter
+    parameters:
+      soft_clip: false
+      clip_limit: -1.0
+ 
 pipeline:
+# ??  Currently not using sub_distance_compensation, sub_dsp_compensation, and subsonic_hp.
   - type: Mixer
     description: "Mix input channels 0 and 1 to new mono channel 2"
     name: mono
@@ -181,24 +172,22 @@ pipeline:
   - type: Filter
     channel: 0
     names:
-    - sub_biquad_compensation
-    - sub_dsp_compensation 
+    - sub_fir_compensation
+    - sub_dsp_compensation
     - sub_distance_compensation
 
   - type: Filter
     channel: 1
     names:
-    - sub_biquad_compensation
+    - sub_fir_compensation
     - sub_dsp_compensation
     - sub_distance_compensation
 
   - type: Filter
     channel: 2
     names:
-      - subsonic_hp
-      - sub_lp_1
-      - sub_lp_2
-      - sub_shelf
+    - sub_fir
+    - FS_limiter
 
   - type: Mixer
     description: "Fan out to all channels"
