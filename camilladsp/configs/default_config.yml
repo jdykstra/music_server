@@ -168,6 +168,20 @@ pipeline:
     name: mono
 
   - type: Filter
+    channel: 0
+    names:
+    - sub_fir_compensation
+    - sub_dsp_compensation
+    - sub_distance_compensation
+
+  - type: Filter
+    channel: 1
+    names:
+    - sub_fir_compensation
+    - sub_dsp_compensation
+    - sub_distance_compensation
+
+  - type: Filter
     channel: 2
     names:
     - sub_fir
